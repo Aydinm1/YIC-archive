@@ -30,7 +30,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible,[tabindex="-1"]:focus
 .glass-reflection{stroke:var(--ink);stroke-width:.65;stroke-linecap:round;opacity:calc(.06 + var(--light)*.08)}
 .classic-interior{opacity:calc(1 - var(--morph));transform:scale(calc(1 - var(--morph)*.75));transform-origin:100px 125px}
 .filament-support{stroke:var(--ink);stroke-width:.65;opacity:calc(.15 + var(--filament)*.4)}
-.filament,.filament-halo{stroke:#e7a735;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:calc(1 - var(--filament))}
+.filament,.filament-halo{stroke:#e7a735;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:calc((1 - var(--filament))*1px)}
 .filament{stroke-width:.9;opacity:var(--filament)}
 .filament-halo{stroke-width:2.4;opacity:calc(var(--filament)*.75)}
 .ignition-point,.ignition-core{opacity:calc(var(--point)*(1 - var(--morph)))}
@@ -46,12 +46,12 @@ button:focus-visible,a:focus-visible,summary:focus-visible,[tabindex="-1"]:focus
 
 
 /* One drawing, from its traced contour to the supplied logo paths. */
-.experience:not(.still-study) .glass-outline{stroke-dasharray:1;stroke-dashoffset:calc(1 - var(--outline-trace,0));stroke-linecap:round;opacity:calc(.64 + max(var(--light),var(--morph))*.36)}
+.experience:not(.still-study) .glass-outline{stroke-dasharray:1;stroke-dashoffset:calc((1 - var(--outline-trace,0))*1px);stroke-linecap:round;opacity:calc(.64 + max(var(--light),var(--morph))*.36)}
 .experience:not(.still-study) .glass-reflection{opacity:calc(var(--body,0)*(.06 + var(--light)*.08))}
 .experience:not(.still-study) .filament-support{opacity:calc(var(--body,0)*(.15 + var(--filament)*.4))}
 .experience:not(.still-study) .bulb-cap{opacity:calc(var(--body,0)*(1 - var(--morph)))}
 .experience:not(.still-study) .cap-threads{opacity:var(--body,0)}
-.experience:not(.still-study) .bulb-cap,.experience:not(.still-study) .cap-threads{stroke-dasharray:1;stroke-dashoffset:calc(1 - var(--body,0))}
+.experience:not(.still-study) .bulb-cap,.experience:not(.still-study) .cap-threads{stroke-dasharray:1;stroke-dashoffset:calc((1 - var(--body,0))*1px)}
 .experience:not(.still-study) .glass-warmth{opacity:calc(var(--filament)*(1 - var(--morph))*.24)}
 .entrance-cover{position:fixed;inset:0;display:block;width:100%;height:100%;z-index:30;pointer-events:none}
 .entrance-cover mask{mask-type:luminance}

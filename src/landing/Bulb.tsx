@@ -1,8 +1,12 @@
 export const BULB_OUTLINE = 'M76 203C74 179 52 174 39 146C12 91 43 30 100 30C157 30 188 91 161 146C148 174 126 179 124 203Z';
 export const BULB_FILAMENT = 'M76 128L79 120L82 128L85 118L88 126L91 116L94 124L97 115L100 123L103 115L106 124L109 116L112 126L115 118L118 128L121 120L124 128';
 const paths = new WeakMap<SVGSVGElement, { element: SVGPathElement; template: string; from: number[]; to: number[] }[]>();
+const lastMorph = new WeakMap<SVGSVGElement, number>();
 const numberPattern = /-?\d*\.?\d+/g;
 export function morphBulb(svg: SVGSVGElement, amount: number) {
+  const progress = Math.min(1, Math.max(0, amount));
+  if (lastMorph.get(svg) === progress) return;
+  lastMorph.set(svg, progress);
   let parts = paths.get(svg);
   if (!parts) {
     parts = Array.from(svg.querySelectorAll<SVGPathElement>('[data-morph-to]')).map(element => ({
@@ -12,7 +16,6 @@ export function morphBulb(svg: SVGSVGElement, amount: number) {
     }));
     paths.set(svg, parts);
   }
-  const progress = Math.min(1, Math.max(0, amount));
   svg.style.setProperty('--morph', String(progress));
   for (const { element, template, from, to } of parts) {
     let index = 0;

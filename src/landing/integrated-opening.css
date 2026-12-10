@@ -17,7 +17,7 @@
 /* The first day grows from a curved crest into the existing flat panel stack. */
 .poster-days-surface{background:transparent}
 .poster-day-scene-01 .poster-day-surface{border-top-color:transparent}
-.poster-day-crest{position:absolute;left:0;bottom:calc(100% - 1px);width:100%;height:var(--day-curve,0px);fill:var(--day-bg);pointer-events:none;display:block}
+.poster-day-crest{position:absolute;left:0;bottom:calc(100% - 1px);width:100%;height:var(--day-curve-height,min(90px,12svh));transform:scaleY(var(--day-curve-scale,0));transform-origin:50% 100%;fill:var(--day-bg);pointer-events:none;display:block}
 @media(prefers-reduced-motion:reduce){.poster-day-crest{display:none}}
 
 /* A permanent heading and four real projects, in ordinary document flow. */
@@ -105,3 +105,11 @@
  .poster-event-details{scroll-margin-top:88px}
  .poster-event-details summary{font-size:24px;margin-bottom:6px}
 }
+
+/* Promote only the scene currently near the viewport; dormant type rows stay unpainted. */
+.poster-opening-stage[data-motion-active=false] .poster-hero,
+.poster-opening-stage[data-motion-active=false] .poster-wheel,
+.poster-opening-stage[data-motion-active=false] .possibility-theme,
+.gallery-type-stage[data-motion-active=false],
+.gallery-type-stage[data-motion-active=false] .gallery-type-field,
+.gallery-type-stage[data-motion-active=false] .gallery-type-row{will-change:auto}
