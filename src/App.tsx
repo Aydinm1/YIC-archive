@@ -1,3 +1,4 @@
+import {demoEnabled} from "./platform/demo";
 import { lazy, Suspense } from "react";
 import {
   BrowserRouter,
@@ -18,7 +19,7 @@ const Team = lazy(() => import("./platform/Team"));
 const Advisor = lazy(() => import("./platform/Advisor"));
 const Judge = lazy(() => import("./platform/Judge"));
 const Organizer = lazy(() => import("./platform/Organizer"));
-const Preview = import.meta.env.DEV
+const Preview = demoEnabled
   ? lazy(() => import("./platform/Preview"))
   : null;
 function Home() {

@@ -12,7 +12,7 @@ import {
   supabase,
   errorMessage,
   clearRecovery,
-  isLocalPreview,
+  isDemoWorkspace,
 } from "./client";
 import {
   roleNames,
@@ -45,7 +45,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [error, setError] = useState(""),
     [revision, revise] = useState(0);
   useEffect(() => {
-    if (!supabase) {
+    if (isDemoWorkspace() || !supabase) {
       setLoading(false);
       return;
     }
@@ -147,7 +147,7 @@ export function PortalShell({
           {roles.length > 1 && (
             <Link to="/workspaces?choose=1">Switch workspace</Link>
           )}
-          {session && !isLocalPreview() && (
+          {session && !isDemoWorkspace() && (
             <button onClick={logout}>Sign out</button>
           )}
         </nav>

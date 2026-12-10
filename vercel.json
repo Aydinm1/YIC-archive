@@ -34,6 +34,10 @@
     {
       "source": "/workspaces",
       "destination": "/index.html"
+    },
+    {
+      "source": "/preview/:path*",
+      "destination": "/index.html"
     }
   ],
   "headers": [

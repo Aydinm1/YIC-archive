@@ -1,3 +1,5 @@
+import {isDemoWorkspace} from "./demo";
+export {isDemoWorkspace} from "./demo";
 import { createClient } from "@supabase/supabase-js";
 const url = import.meta.env.VITE_SUPABASE_URL,
   key = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -13,19 +15,17 @@ export const supabase =
       })
     : null;
 export function client() {
+  if (isDemoWorkspace()) throw new Error("Demo workspaces use sample data.");
   if (!supabase) throw new Error("YIC sign-in is not connected yet.");
   return supabase;
 }
-/** Preview is a development-only route, never an alternate production sign-in. */
-export const isLocalPreview = () =>
-  import.meta.env.DEV && location.pathname.startsWith("/preview/");
 export const workspacePath = (path: string) =>
-  isLocalPreview() ? "/preview" + path : path;
+  isDemoWorkspace() ? "/preview" + path : path;
 export async function rpc<T>(
   name: string,
   args: Record<string, unknown>,
 ): Promise<T> {
-  if (import.meta.env.DEV && isLocalPreview())
+  if (isDemoWorkspace())
     return (await import("./preview-data")).previewRpc(
       name,
       args,
@@ -35,7 +35,7 @@ export async function rpc<T>(
   return data as T;
 }
 export async function latestProject(teamId: string) {
-  if (import.meta.env.DEV && isLocalPreview())
+  if (isDemoWorkspace())
     return (await import("./preview-data")).previewProject(teamId);
   const { data, error } = await client()
     .from("projects")
@@ -50,7 +50,7 @@ export async function uploadPresentation(
   teamId: string,
   file: File,
 ) {
-  if (import.meta.env.DEV && isLocalPreview())
+  if (isDemoWorkspace())
     return (await import("./preview-data")).previewUpload(file);
   const artifact = await rpc<{ id: string; path: string }>("prepare_artifact", {
     p_event: eventId,
@@ -69,7 +69,7 @@ export async function uploadPresentation(
   return artifact.id;
 }
 export async function presentationDownload(artifactId: string) {
-  if (import.meta.env.DEV && isLocalPreview())
+  if (isDemoWorkspace())
     return (await import("./preview-data")).previewDownload(artifactId);
   const { data, error } = await client()
     .from("artifacts")

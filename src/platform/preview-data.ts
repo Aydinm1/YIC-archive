@@ -1,4 +1,4 @@
-/** Local review fixtures. This module is excluded from production builds. */
+/** Sample fixtures, included only for local development or an explicit hosted demo. */
 import type { Session } from "@supabase/supabase-js";
 import type {
   Workspace,
