@@ -3,7 +3,7 @@ import { useEffect, useRef, type CSSProperties } from 'react';
 import LayeredWordmark from './LayeredWordmark';
 import Bulb, { morphBulb } from './Bulb';
 import {galleryKineticFrame,GALLERY_TYPE_ROWS} from './gallery-kinetic';
-import { IntroPlayback, POSTER_IDENTITY, posterIdentityTransform, posterFilamentOrigin, revealGeometry, revealContrast, surfaceMotion } from './scroll';
+import { IntroPlayback, INTRO_DURATION, posterIdentityKeyframes, POSTER_IDENTITY, posterIdentityTransform, posterFilamentOrigin, revealGeometry, revealContrast, surfaceMotion } from './scroll';
 import './styles.css';
 import './poster.css';
 import './possibility-study.css';
@@ -61,6 +61,8 @@ export default function PosterStudy({ pageView = false }: { pageView?: boolean }
     const hasDestination=!!location.hash&&!['#poster-top','#top'].includes(location.hash);
     let baseline=scrollY,intro=new IntroPlayback(performance.now(),pageView||scrollY>8||hasDestination||media.matches);
     let frame=0,disposed=false,dirty=true,introSettled=false,openingWasActive=true,typeWasActive=true;
+    let identityTravel:Animation|null=null;
+    if(document.hidden||!document.hasFocus())intro.pause(performance.now());
     const paneFor=(node:Element|null):HTMLElement|null=>node?.closest('#poster-info')?closing:node?.closest('#poster-gallery')?gallery:node?.id==='poster-about'?wheelPane:node?.closest<HTMLElement>('[data-motion-surface]')||node?.closest('.poster-frame')?.querySelector<HTMLElement>('[data-motion-surface]')||null;
     const hashPane=()=>{try{return paneFor(document.getElementById(decodeURIComponent(location.hash.slice(1))));}catch{return null;}};
     let anchorPane=hasDestination?hashPane():null,settleGalleryAnchor=location.hash==='#poster-gallery',settleTypeAnchor=location.hash==='#poster-gallery-entry';
@@ -92,7 +94,19 @@ export default function PosterStudy({ pageView = false }: { pageView?: boolean }
       const state=intro.sample(now,media.matches);
       if(!introSettled||state.running||measured){
         const transform=posterIdentityTransform(viewport,destination,state);
-        identity.style.transform=`translate3d(${transform.x}px,${transform.y}px,0) scale(${transform.scale})`;
+        if(state.running&&!intro.dismissing&&!media.matches&&typeof identity.animate==='function'){
+          if(!identityTravel||measured){
+            identityTravel?.cancel();
+            identityTravel=identity.animate(posterIdentityKeyframes(viewport,destination),{duration:INTRO_DURATION,easing:'linear',fill:'both'});
+            identityTravel.id='yic-intro-travel';
+            identityTravel.currentTime=intro.elapsed(now);
+            if(intro.paused)identityTravel.pause();
+          }
+        }else{
+          // Set the exact visible/settled frame before handing off from the compositor.
+          identity.style.transform=`translate3d(${transform.x}px,${transform.y}px,0) scale(${transform.scale})`;
+          identityTravel?.cancel();identityTravel=null;
+        }
         identity.style.setProperty('--poster-bulb-scale',String(transform.bulbScale));morphBulb(bulb,state.morph);
         // Keep animated custom properties within the small subtree that consumes them.
         for(const [property,value] of Object.entries({body:state.body,'outline-trace':state.outline,filament:state.filament,point:state.point,light:state.illumination,assembly:state.assembly}))identity.style.setProperty(`--${property}`,String(value));
@@ -100,7 +114,9 @@ export default function PosterStudy({ pageView = false }: { pageView?: boolean }
         heroPane.style.setProperty('--headline',String(state.dock));
         identity.style.willChange=state.running?'transform':'auto';
         const origin=posterFilamentOrigin(transform),hole=revealGeometry(viewport.width,viewport.height,origin.x,origin.y,state.reveal);
-        setSvgAttribute(veil,'viewBox',`0 0 ${viewport.width} ${viewport.height}`);setSvgAttribute(aperture,'cx',String(hole.x));setSvgAttribute(aperture,'cy',String(hole.y));setSvgAttribute(aperture,'r',String(hole.radius));
+        if(state.reveal<1&&!media.matches){
+          setSvgAttribute(veil,'viewBox',`0 0 ${viewport.width} ${viewport.height}`);setSvgAttribute(aperture,'cx',String(hole.x));setSvgAttribute(aperture,'cy',String(hole.y));setSvgAttribute(aperture,'r',String(hole.radius));
+        }
         veil.style.visibility=state.reveal>=1||media.matches?'hidden':'visible';
         nav.style.setProperty('--poster-home-light',String(media.matches?1:revealContrast(destination.left,destination.top+destination.height/2,hole)));
         nav.style.setProperty('--poster-hub-light',String(media.matches?1:revealContrast(viewport.width-65,destination.top+destination.height/2,hole)));
@@ -147,7 +163,7 @@ export default function PosterStudy({ pageView = false }: { pageView?: boolean }
       typeWasActive=typeActive;
       galleryArrival.style.transform='none';
       element.style.setProperty('--pointer-x',`${media.matches?0:pointer.x}px`);element.style.setProperty('--pointer-y',`${media.matches?0:pointer.y}px`);
-      if(state.running)schedule();
+      if(state.running&&!intro.paused)schedule();
     };
     const schedule=()=>{if(!frame&&!disposed)frame=requestAnimationFrame(draw);};
     const measure=()=>{dirty=true;schedule();};
@@ -160,24 +176,32 @@ export default function PosterStudy({ pageView = false }: { pageView?: boolean }
     const focusIn=()=>{const active=document.activeElement;if(active&&gallery.contains(active)&&bounds.gallery-scrollY>(viewport.width<=700?72:84)+1)scrollTo({top:bounds.gallery-(viewport.width<=700?72:84),behavior:'instant'});const next=active?.matches('a,button,summary,input,select,textarea,[contenteditable=true]')?paneFor(active):null;if(next!==focusedPane){focusedPane=next;frozenMotion=next?(next===anchorPane?surfaceMotion(1,0,viewport.height,true):lastMotion.get(next)||null):null;}schedule();};
     const focusOut=()=>{queueMicrotask(()=>{if(!disposed)focusIn();});};
     const restorePage=(event:PageTransitionEvent)=>{if(event.persisted)anchor();};
-    const visible=()=>{if(!document.hidden)measure();};
+    const visible=()=>{
+      const now=performance.now();
+      if(document.hidden||!document.hasFocus()){
+        intro.pause(now);identityTravel?.pause();
+        cancelAnimationFrame(frame);frame=0;
+      }else{
+        intro.resume(now);identityTravel?.play();measure();
+      }
+    };
     const pointerMove=(event:PointerEvent)=>{if(!finePointer.matches||media.matches)return;const rect=stage.getBoundingClientRect();pointer={x:(Math.min(1,Math.max(0,event.clientX/viewport.width))-.5)*8,y:(Math.min(1,Math.max(0,(event.clientY-rect.top)/rect.height))-.5)*8};schedule();};
     const pointerLeave=()=>{pointer={x:0,y:0};schedule();};
     const resize=new ResizeObserver(measure);for(const node of [stage,openingStage,slot,about,dayGrid,gallery,typeTrack,closing,...scenes])resize.observe(node);
     addEventListener('scroll',scrolled,{passive:true});addEventListener('wheel',physicalInput,{passive:true});addEventListener('touchstart',physicalInput,{passive:true});
     element.addEventListener('toggle',measure,true);element.addEventListener('load',measure,true);element.addEventListener('click',linkClick);element.addEventListener('focusin',focusIn);element.addEventListener('focusout',focusOut);
     stage.addEventListener('pointermove',pointerMove);stage.addEventListener('pointerleave',pointerLeave);
-    addEventListener('keydown',key);addEventListener('resize',measure);addEventListener('hashchange',anchor);addEventListener('pageshow',restorePage);document.addEventListener('visibilitychange',visible);media.addEventListener('change',measure);
+    addEventListener('keydown',key);addEventListener('resize',measure);addEventListener('hashchange',anchor);addEventListener('pageshow',restorePage);document.addEventListener('visibilitychange',visible);addEventListener('blur',visible);addEventListener('focus',visible);media.addEventListener('change',measure);
     void document.fonts.ready.then(()=>{if(!disposed)measure();});
     posterReplay.current=()=>{
-      introSettled=false;intro=new IntroPlayback(performance.now());baseline=0;anchorPane=null;focusedPane=null;frozenMotion=null;
+      identityTravel?.cancel();identityTravel=null;introSettled=false;intro=new IntroPlayback(performance.now());baseline=0;anchorPane=null;focusedPane=null;frozenMotion=null;
       if(location.hash)history.replaceState(history.state,'',location.pathname+location.search);
       scrollTo({top:0,behavior:'instant'});slot.focus({preventScroll:true});measure();
     };
     draw();
     return()=>{
       history.scrollRestoration=oldRestoration;
-      disposed=true;cancelAnimationFrame(frame);resize.disconnect();posterReplay.current=()=>{};
+      disposed=true;identityTravel?.cancel();cancelAnimationFrame(frame);resize.disconnect();posterReplay.current=()=>{};
       for(const scene of scenes)scene.style.removeProperty('visibility');
       galleryArrival.style.removeProperty('transform');typeStage.style.removeProperty('visibility');typeStage.style.removeProperty('clip-path');typeStage.style.removeProperty('transform');typeField.style.removeProperty('transform');
       for(const row of typeRows){row.style.removeProperty('transform');row.style.removeProperty('opacity');}
@@ -185,7 +209,7 @@ export default function PosterStudy({ pageView = false }: { pageView?: boolean }
       removeEventListener('scroll',scrolled);removeEventListener('wheel',physicalInput);removeEventListener('touchstart',physicalInput);removeEventListener('keydown',key);
       element.removeEventListener('toggle',measure,true);element.removeEventListener('load',measure,true);element.removeEventListener('click',linkClick);element.removeEventListener('focusin',focusIn);element.removeEventListener('focusout',focusOut);
       stage.removeEventListener('pointermove',pointerMove);stage.removeEventListener('pointerleave',pointerLeave);
-      removeEventListener('resize',measure);removeEventListener('hashchange',anchor);removeEventListener('pageshow',restorePage);document.removeEventListener('visibilitychange',visible);media.removeEventListener('change',measure);
+      removeEventListener('resize',measure);removeEventListener('hashchange',anchor);removeEventListener('pageshow',restorePage);document.removeEventListener('visibilitychange',visible);removeEventListener('blur',visible);removeEventListener('focus',visible);media.removeEventListener('change',measure);
     };
   },[pageView]);
   return <div className="experience poster-study" ref={root} style={rhythmStyle}>

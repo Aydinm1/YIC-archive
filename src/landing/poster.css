@@ -68,3 +68,6 @@
 @media(prefers-reduced-motion:reduce){.poster-study *{transition:none!important}.poster-entrance-cover,.poster-gold-sweep{display:none}.poster-question-scene{opacity:1;transform:none}.poster-nav{background:var(--paper)}.poster-nav-links a{color:var(--forest)}.poster-frame+.poster-frame{margin-top:0}.poster-surface,.poster-day-surface{transform:none!important;border-radius:0!important;will-change:auto}.poster-day-scene{position:relative;top:auto}.poster-about{padding-bottom:32px}.poster-edge,.poster-day-graphic,.poster-project-preview img{transform:none!important}}
 /* Recompute light-dependent colors beside the bulb, without restyling the whole page. */
 .poster-moving-identity{--scene:color-mix(in srgb,#181818,#f7f7f7 calc(var(--light)*100%));--ink:color-mix(in srgb,#f7f7f7,#181818 calc(var(--light)*100%))}
+
+/* Keep the revealed headline on its own layer while the identity docks. */
+.poster-study[data-intro=playing] .poster-question-scene{will-change:transform,opacity}

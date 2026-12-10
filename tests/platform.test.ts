@@ -1,3 +1,5 @@
+import {IntroPlayback,INTRO_DURATION,introFrame,posterIdentityTransform,posterIdentityKeyframes} from '../src/landing/scroll';
+import * as savedScroll from '../work/light-lab/src/scroll';
 import {PAGE_RHYTHM,rhythmProgress,wheelReadingProgress,explorationGain,wheelRadius,WHEEL_STEP_DEGREES,galleryTravelBudget} from '../src/landing/page-rhythm';
 import * as savedWheel from '../work/light-lab/src/possibility-wheel';
 import {heroWheelFrame,possibilityLayout,possibilityPosition} from '../src/landing/possibility-wheel';
@@ -553,11 +555,14 @@ test("CSV round trips, formula-safe exports, callback safety and Pacific deadlin
 });
 
 test("approved opening, wheel and shared bulb geometry are preserved", () => {
-  for (const file of ["scroll.ts", "LayeredWordmark.tsx"]) {
+  for (const file of ["LayeredWordmark.tsx"]) {
     assert.equal(readFileSync("src/landing/" + file, "utf8"), readFileSync("work/light-lab/src/" + file, "utf8"));
   }
   for(const [width,height] of [[1440,900],[768,1024],[390,844],[320,640]])for(const p of [0,.15,.5,1]){
     const scene=height-(width<=700?72:84);
+    const slot={left:32,top:20,width:82,height:44};
+    assert.deepEqual(introFrame(p*INTRO_DURATION),savedScroll.introFrame(p*INTRO_DURATION));
+    assert.deepEqual(posterIdentityTransform({width,height},slot,introFrame(p*INTRO_DURATION)),savedScroll.posterIdentityTransform({width,height},slot,savedScroll.introFrame(p*INTRO_DURATION)));
     assert.deepEqual(heroWheelFrame(height*p,height,scene,false,width<=700,width),savedWheel.heroWheelFrame(height*p,height,scene,false,width<=700,width));
     assert.deepEqual(possibilityLayout(2,p*5,width,scene,'Health'),savedWheel.possibilityLayout(2,p*5,width,scene,'Health'));
     assert.equal(possibilityPosition(p),savedWheel.possibilityPosition(p));
@@ -686,3 +691,26 @@ test('wheel opens on Environment and gives the first themes time before accelera
 });
 
 
+
+
+test('inactive time does not consume the intro or its dismissal',()=>{
+ const intro=new IntroPlayback(100);
+ const before=intro.sample(600);intro.pause(600);
+ assert.deepEqual(intro.sample(5600),before);
+ assert.equal(intro.elapsed(5600),500);
+ intro.resume(5600);
+ assert.deepEqual(intro.sample(5700),{...introFrame(600),running:true});
+ intro.dismiss(5700);const dismissal=intro.sample(5780);intro.pause(5780);
+ assert.deepEqual(intro.sample(10780),dismissal);
+ intro.resume(10780);assert.equal(intro.sample(10860).running,false);
+});
+
+test('compositor keyframes preserve the approved logo travel at every sample',()=>{
+ for(const [width,height] of [[1440,900],[390,844]]){
+  const slot={left:32,top:20,width:82,height:44};
+  for(const keyframe of posterIdentityKeyframes({width,height},slot)){
+   const t=savedScroll.posterIdentityTransform({width,height},slot,savedScroll.introFrame(Number(keyframe.offset)*INTRO_DURATION));
+   assert.equal(keyframe.transform,`translate3d(${t.x}px,${t.y}px,0) scale(${t.scale})`);
+  }
+ }
+});

@@ -25,11 +25,25 @@ const finalFrame = () => introFrame(INTRO_DURATION);
 export class IntroPlayback {
   private dismissal: { at: number; from: JourneyFrame } | null = null;
   private complete: boolean;
+  private pausedAt: number | null = null;
+  get paused() { return this.pausedAt !== null; }
+  get dismissing() { return this.dismissal !== null; }
+  elapsed(now: number) { return Math.max(0, (this.pausedAt ?? now) - this.startedAt); }
+  pause(now: number) { if (!this.complete && this.pausedAt === null) this.pausedAt = now; }
+  resume(now: number) {
+    if (this.pausedAt === null) return;
+    const gap = Math.max(0, now - this.pausedAt);
+    this.startedAt += gap;
+    if (this.dismissal) this.dismissal.at += gap;
+    this.pausedAt = null;
+  }
   constructor(private startedAt: number, settled = false) { this.complete = settled; }
   dismiss(now: number) {
+    now = this.pausedAt ?? now;
     if (!this.complete && !this.dismissal) this.dismissal = { at: now, from: introFrame(now - this.startedAt) };
   }
   sample(now: number, reduced = false): JourneyFrame & { running: boolean } {
+    now = this.pausedAt ?? now;
     if (this.complete || reduced) { this.complete = true; return { ...finalFrame(), running: false }; }
     if (this.dismissal) {
       const p = clamp((now - this.dismissal.at) / 160), ease = smooth(p);
@@ -97,6 +111,13 @@ export function posterIdentityTransform(viewport:{width:number;height:number},sl
   const y=mix(viewport.height*mix(.58,.43,smooth(frame.assembly)),slot.top+slot.height/2,frame.dock)-mix(g.bulbPivotY,g.height/2,frame.assembly)*scale;
   const closeUp=viewport.height*(viewport.width<=600?1:1.1)/(300*stageScale);
   return {x,y,scale,bulbScale:mix(closeUp,g.bulbScale,frame.assembly)};
+}
+/** The compositor follows the existing path without waiting for JavaScript on each frame. */
+export function posterIdentityKeyframes(viewport:{width:number;height:number},slot:Rect):Keyframe[] {
+  return Array.from({length:121},(_,index)=>{
+    const offset=index/120,t=posterIdentityTransform(viewport,slot,introFrame(offset*INTRO_DURATION));
+    return {offset,transform:`translate3d(${t.x}px,${t.y}px,0) scale(${t.scale})`};
+  });
 }
 export function posterFilamentOrigin(transform:ReturnType<typeof posterIdentityTransform>) {
   return {x:transform.x+POSTER_IDENTITY.bulbPivotX*transform.scale,y:transform.y+(POSTER_IDENTITY.bulbPivotY-25*transform.bulbScale)*transform.scale};

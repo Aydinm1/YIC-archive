@@ -49,3 +49,20 @@ test('scrolling leaves the completed bulb geometry and offscreen type alone',asy
  await page.evaluate(()=>scrollBy({top:120,behavior:'instant'}));await painted(page);
  expect(await page.locator('.poster-wheel').getAttribute('style')).toBe(wheelBefore);
 });
+
+test('intro travel is a compositor animation and pauses while the page is inactive',async({page})=>{
+ await page.goto('/');await page.locator('[data-poster-ready=true]').waitFor();
+ const identity=page.locator('.poster-moving-identity');
+ await expect.poll(()=>identity.evaluate(e=>e.getAnimations().some(a=>a.id==='yic-intro-travel'&&a.playState==='running'))).toBe(true);
+ // Headless Chromium keeps all test tabs visible; exercise the visibility boundary explicitly.
+ await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'));});
+ await expect.poll(()=>identity.evaluate(e=>e.getAnimations().find(a=>a.id==='yic-intro-travel')?.playState)).toBe('paused');
+ const time=await identity.evaluate(e=>Number(e.getAnimations().find(a=>a.id==='yic-intro-travel')!.currentTime));
+ await page.waitForTimeout(3700);
+ expect(await identity.evaluate(e=>Number(e.getAnimations().find(a=>a.id==='yic-intro-travel')!.currentTime))).toBeCloseTo(time,0);
+ await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>false});document.dispatchEvent(new Event('visibilitychange'));});
+ await expect(page.locator('.poster-study')).toHaveAttribute('data-intro','playing');
+ await expect.poll(()=>identity.evaluate(e=>e.getAnimations().some(a=>a.id==='yic-intro-travel'&&a.playState==='running'))).toBe(true);
+ await expect(page.locator('.poster-study')).toHaveAttribute('data-intro','complete');
+ await expect.poll(()=>identity.evaluate(e=>e.getAnimations().length)).toBe(0);
+});
