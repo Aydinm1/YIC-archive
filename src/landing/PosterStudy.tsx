@@ -1,3 +1,4 @@
+import {createNativeScrollMotion,supportsNativeScrollMotion,type NativeScrollMotion} from './native-scroll-motion';
 import assembledMarkUrl from '../assets/yic-assembled.svg';
 import {originalLandingRestoration} from './reload';
 import {PAGE_RHYTHM,galleryTravelBudget} from './page-rhythm';
@@ -67,6 +68,24 @@ export default function PosterStudy({ pageView = false }: { pageView?: boolean }
     let userNavigation=false;
     let frame=0,disposed=false,dirty=true,introSettled=false,openingWasActive=true,typeWasActive=true;
     let identityTravel:Animation|null=null;
+    let nativeMotion:NativeScrollMotion|null=null,nativeJob:number|null=null,nativeDirty=true,nativeFailed=false;
+    const nativeSupported=supportsNativeScrollMotion();
+    const stopNative=()=>{
+      nativeMotion?.cancel();nativeMotion=null;
+      if(nativeJob!==null){if(typeof cancelIdleCallback==='function')cancelIdleCallback(nativeJob);else clearTimeout(nativeJob);nativeJob=null;}
+      element.dataset.scrollDriver='javascript';
+    };
+    const requestNative=()=>{
+      if(!nativeSupported||nativeFailed||!nativeDirty||nativeJob!==null)return;
+      const build=()=>{
+        nativeJob=null;
+        if(disposed||media.matches||anchorPane||intro.sample(performance.now()).running)return;
+        nativeMotion=createNativeScrollMotion({width:viewport.width,height:viewport.height,sceneHeight,typeTravel,scrollRange:document.documentElement.scrollHeight-viewport.height,bounds,labels:wheelLabels,field:typeField,rows:typeRows});
+        nativeDirty=false;nativeFailed=!nativeMotion;
+        element.dataset.scrollDriver=nativeMotion?'native':'javascript';schedule();
+      };
+      nativeJob=typeof requestIdleCallback==='function'?requestIdleCallback(build,{timeout:500}):setTimeout(build,0);
+    };
     if(document.hidden)intro.pause(performance.now());
     const paneFor=(node:Element|null):HTMLElement|null=>node?.closest('#poster-info')?closing:node?.closest('#poster-gallery')?gallery:node?.id==='poster-about'?wheelPane:node?.closest<HTMLElement>('[data-motion-surface]')||node?.closest('.poster-frame')?.querySelector<HTMLElement>('[data-motion-surface]')||null;
     const hashPane=()=>{try{return paneFor(document.getElementById(decodeURIComponent(location.hash.slice(1))));}catch{return null;}};
@@ -74,13 +93,16 @@ export default function PosterStudy({ pageView = false }: { pageView?: boolean }
 
     let focusedPane:HTMLElement|null=null,frozenMotion:ReturnType<typeof surfaceMotion>|null=null;
     const lastMotion=new Map<HTMLElement,ReturnType<typeof surfaceMotion>>();
+    const setStyle=(node:HTMLElement,name:string,value:string)=>{if(node.style.getPropertyValue(name)!==value)node.style.setProperty(name,value);};
     const setSvgAttribute=(node:Element,name:string,value:string)=>{if(node.getAttribute(name)!==value)node.setAttribute(name,value);};
     const docTop=(node:HTMLElement)=>node.getBoundingClientRect().top+scrollY;
     const draw=(now=performance.now())=>{
       frame=0;if(disposed)return;
       const measured=dirty;
       let scroll=scrollY;
+      if(anchorPane&&nativeMotion){stopNative();nativeDirty=true;}
       if(dirty){
+        stopNative();nativeDirty=true;
         viewport={width:document.documentElement.clientWidth,height:innerHeight};
         const rect=slot.getBoundingClientRect();destination={left:rect.left,top:rect.top,width:rect.width,height:rect.height};
         sceneHeight=openingStage.offsetHeight;
@@ -135,8 +157,8 @@ export default function PosterStudy({ pageView = false }: { pageView?: boolean }
       for(const pane of panes){
         let motion=surfaceMotion(1,0,viewport.height,media.matches||pane===anchorPane);
         if(pane===focusedPane&&frozenMotion&&!media.matches)motion=frozenMotion;
-        pane.style.transform=`translate3d(0,${motion.y}px,0) scale(${motion.scale})`;
-        pane.style.borderRadius=`${motion.radius}px`;lastMotion.set(pane,motion);
+        setStyle(pane,'transform',`translate3d(0,${motion.y}px,0) scale(${motion.scale})`);
+        setStyle(pane,'border-radius',`${motion.radius}px`);lastMotion.set(pane,motion);
       }
       // Exit once to settle a scene, then leave it asleep until it is near the viewport.
       const openingActive=scroll<bounds.days+sceneHeight;
@@ -144,16 +166,16 @@ export default function PosterStudy({ pageView = false }: { pageView?: boolean }
       if(openingActive||openingWasActive||measured){
         const distance=anchorPane===wheelPane?Math.max(scroll-bounds.opening,viewport.height*.85):scroll-bounds.opening;
         const opening=heroWheelFrame(distance,viewport.height,sceneHeight,media.matches,viewport.width<=700,viewport.width,true);
-        heroPane.style.transform=`translate3d(${opening.heroX}px,${opening.heroY}px,0) rotate(${opening.heroRotation}deg) scale(${opening.heroScale})`;
+        setStyle(heroPane,'transform',`translate3d(${opening.heroX}px,${opening.heroY}px,0) rotate(${opening.heroRotation}deg) scale(${opening.heroScale})`);
         const departure=wheelDayFrame(bounds.days-scroll,viewport.height,viewport.width<=700?72:84,opening.wheelProgress,media.matches,anchorPane?.dataset.motionSurface==='days');
-        wheelPane.style.transform=`translate3d(${opening.wheelX}px,${opening.wheelY+departure.lift}px,0) rotate(${opening.wheelRotation}deg)`;
-        wheelHeading.style.translate=`0 ${departure.headingOffset}px`;
+        setStyle(wheelPane,'transform',`translate3d(${opening.wheelX}px,${opening.wheelY+departure.lift}px,0) rotate(${opening.wheelRotation}deg)`);
+        setStyle(wheelHeading,'translate',`0 ${departure.headingOffset}px`);
         const curveHeight=Math.min(90,viewport.height*.12);
-        firstDaySurface.style.setProperty('--day-curve-height',`${curveHeight}px`);
-        firstDaySurface.style.setProperty('--day-curve-scale',String(departure.curve/Math.max(1,curveHeight)));
-        wheelPane.style.clipPath=media.matches||opening.handoff>=1?'none':`circle(${opening.revealRadius}px at ${opening.revealX}px ${opening.revealY}px)`;
-        heroPane.style.visibility=opening.handoff>=1&&!media.matches?'hidden':'visible';
-        drawPossibilityLabels(wheelLabels,opening.wheelProgress,viewport.width,sceneHeight,media.matches,opening.wheelLead+departure.carry,true);
+        setStyle(firstDaySurface,'--day-curve-height',`${curveHeight}px`);
+        setStyle(firstDaySurface,'--day-curve-scale',String(departure.curve/Math.max(1,curveHeight)));
+        setStyle(wheelPane,'clip-path',media.matches||opening.handoff>=1?'none':`circle(${opening.revealRadius}px at ${opening.revealX}px ${opening.revealY}px)`);
+        setStyle(heroPane,'visibility',opening.handoff>=1&&!media.matches?'hidden':'visible');
+        if(!nativeMotion)drawPossibilityLabels(wheelLabels,opening.wheelProgress,viewport.width,sceneHeight,media.matches,opening.wheelLead+departure.carry,true);
       }
       openingWasActive=openingActive;
       const kinetic=galleryKineticFrame(bounds.type-scroll,viewport.width,viewport.height,media.matches,typeTravel);
@@ -161,16 +183,19 @@ export default function PosterStudy({ pageView = false }: { pageView?: boolean }
       const typeActive=!media.matches&&viewport.height>600&&scroll+viewport.height>=bounds.type&&kinetic.progress<1;
       if(typeStage.dataset.motionActive!==String(typeActive))typeStage.dataset.motionActive=String(typeActive);
       if(typeActive||typeWasActive||measured){
-        typeStage.style.visibility=kinetic.hidden||!typeActive?'hidden':'visible';
-        typeStage.style.clipPath='none';
+        setStyle(typeStage,'visibility',kinetic.hidden||!typeActive?'hidden':'visible');
+        setStyle(typeStage,'clip-path','none');
         const stageLift=Math.max(-(viewport.height-(viewport.width<=700?72:84)),Math.min(0,bounds.gallery-scroll-viewport.height));
-        typeStage.style.transform=`translate3d(0,${stageLift}px,0)`;
-        typeField.style.transform=`translate(-50%,-50%) rotate(${kinetic.rotation}deg) scale(${kinetic.scale})`;
-        typeRows.forEach((row,i)=>{row.style.transform=`translate3d(calc(${kinetic.rows[i].offsetPercent}% + ${kinetic.rows[i].x}px),0,0)`;row.style.opacity=String(kinetic.rows[i].opacity);});
+        setStyle(typeStage,'transform',`translate3d(0,${stageLift}px,0)`);
+        if(!nativeMotion){
+          typeField.style.transform=`translate(-50%,-50%) rotate(${kinetic.rotation}deg) scale(${kinetic.scale})`;
+          typeRows.forEach((row,i)=>{row.style.transform=`translate3d(calc(${kinetic.rows[i].offsetPercent}% + ${kinetic.rows[i].x}px),0,0)`;row.style.opacity=String(kinetic.rows[i].opacity);});
+        }
       }
       typeWasActive=typeActive;
-      galleryArrival.style.transform='none';
-      element.style.setProperty('--pointer-x',`${media.matches?0:pointer.x}px`);element.style.setProperty('--pointer-y',`${media.matches?0:pointer.y}px`);
+      setStyle(galleryArrival,'transform','none');
+      setStyle(element,'--pointer-x',`${media.matches?0:pointer.x}px`);setStyle(element,'--pointer-y',`${media.matches?0:pointer.y}px`);
+      if(!state.running&&!anchorPane&&!media.matches)requestNative();
       if(state.running&&!intro.paused)schedule();
     };
     const schedule=()=>{if(!frame&&!disposed)frame=requestAnimationFrame(draw);};
@@ -211,7 +236,7 @@ export default function PosterStudy({ pageView = false }: { pageView?: boolean }
     addEventListener('keydown',key);addEventListener('resize',measure);addEventListener('hashchange',anchor);addEventListener('pageshow',restorePage);document.addEventListener('visibilitychange',visible);addEventListener('blur',visible);addEventListener('focus',visible);media.addEventListener('change',measure);
     void document.fonts.ready.then(()=>{if(!disposed)measure();});
     posterReplay.current=()=>{
-      identityTravel?.cancel();identityTravel=null;userNavigation=false;introSettled=false;intro=new IntroPlayback(performance.now());baseline=0;anchorPane=null;focusedPane=null;frozenMotion=null;
+      stopNative();nativeDirty=true;identityTravel?.cancel();identityTravel=null;userNavigation=false;introSettled=false;intro=new IntroPlayback(performance.now());baseline=0;anchorPane=null;focusedPane=null;frozenMotion=null;
       if(location.hash)history.replaceState(history.state,'',location.pathname+location.search);
       scrollTo({top:0,behavior:'instant'});slot.focus({preventScroll:true});measure();
     };
@@ -221,7 +246,7 @@ export default function PosterStudy({ pageView = false }: { pageView?: boolean }
     draw();
     return()=>{
       history.scrollRestoration=oldRestoration;
-      disposed=true;identityTravel?.cancel();cancelAnimationFrame(frame);resize.disconnect();posterReplay.current=()=>{};
+      disposed=true;stopNative();identityTravel?.cancel();cancelAnimationFrame(frame);resize.disconnect();posterReplay.current=()=>{};
       for(const scene of scenes)scene.style.removeProperty('visibility');
       galleryArrival.style.removeProperty('transform');typeStage.style.removeProperty('visibility');typeStage.style.removeProperty('clip-path');typeStage.style.removeProperty('transform');typeField.style.removeProperty('transform');
       for(const row of typeRows){row.style.removeProperty('transform');row.style.removeProperty('opacity');}

@@ -40,8 +40,14 @@ export function drawPossibilityLabels(labels:HTMLElement[],progress:number,width
     if(reduced){label.removeAttribute('style');return;}
     const wheelItem=POSSIBILITY_WHEEL_ITEMS[index];
     const item=possibilityLayout(wheelItem.index,position,width,height,wheelItem.theme);
-    label.style.transform=`translate3d(${item.x}px,${item.y}px,0) translate(-100%,-50%) rotate(${item.rotation}deg) scale(${item.scale})`;
-    label.style.opacity=String(item.opacity);
+    const visible=item.opacity>0;
+    if(label.style.visibility!==(visible?'visible':'hidden'))label.style.visibility=visible?'visible':'hidden';
+    if(label.style.willChange!==(visible?'transform':'auto'))label.style.willChange=visible?'transform':'auto';
+    const opacity=String(item.opacity);
+    if(label.style.opacity!==opacity)label.style.opacity=opacity;
+    if(!visible)return;
+    const transform=`translate3d(${item.x}px,${item.y}px,0) translate(-100%,-50%) rotate(${item.rotation}deg) scale(${item.scale})`;
+    if(label.style.transform!==transform)label.style.transform=transform;
   });
 }
 /** Native vertical travel first; the curved left turn follows within the same 85svh handoff. */
