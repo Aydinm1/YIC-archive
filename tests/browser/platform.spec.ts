@@ -225,7 +225,7 @@ test("Google sign-in preserves a direct destination", async ({ page }) => {
     page.getByRole("button", { name: "Continue with Google" }),
   ).toBeVisible();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Your workspace awaits.",
+    "Sign in to YIC.",
   );
 });
 test("team save conflicts preserve unsaved input", async ({ page }) => {

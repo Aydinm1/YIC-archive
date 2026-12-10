@@ -202,11 +202,11 @@ export function Login() {
       <section className="login-panel">
         <p className="eyebrow">YIC 2026</p>
         <h1>
-          {session ? "Let’s find your access." : "Your workspace awaits."}
+          {session ? "Find your workspace." : "Sign in to YIC."}
         </h1>
         <p>
           {!supabase
-            ? "Google sign-in is being connected. Your workspace will be available here once setup is complete."
+            ? "Google sign-in is being connected."
             : session
               ? "This Google account isn’t on the YIC roster. Use the address shared with the organizers."
               : "Use the Google account you shared with the YIC organizers."}
@@ -218,18 +218,20 @@ export function Login() {
           </p>
         )}
         {error && <button onClick={reload}>Retry access check</button>}
-        {!session && (
-          <button
-            className="primary"
-            disabled={!supabase || busy}
-            onClick={signIn}
-          >
-            {busy ? "Opening Google…" : "Continue with Google"}{" "}
-            <span aria-hidden="true">↗</span>
-          </button>
-        )}
         {session && <p>Sign out above to switch accounts.</p>}
-        <Link to="/?view=page">Back to YIC</Link>
+        <div className="login-actions">
+          {!session && (
+            <button
+              className="primary"
+              disabled={!supabase || busy}
+              onClick={signIn}
+            >
+              {busy ? "Opening Google…" : "Continue with Google"}{" "}
+              <span aria-hidden="true">↗</span>
+            </button>
+          )}
+          <Link to="/?view=page">Back to YIC</Link>
+        </div>
         {import.meta.env.DEV && (
           <div className="local-preview-links">
             <p className="eyebrow">Local design preview</p>
