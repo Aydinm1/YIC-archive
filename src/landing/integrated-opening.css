@@ -113,3 +113,7 @@
 .gallery-type-stage[data-motion-active=false],
 .gallery-type-stage[data-motion-active=false] .gallery-type-field,
 .gallery-type-stage[data-motion-active=false] .gallery-type-row span{will-change:auto}
+
+/* Gecko renders the cached letter texture on one viewport-sized surface. */
+.gallery-type-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.gallery-type-stage[data-type-renderer=webgl] .gallery-type-field{visibility:hidden}
