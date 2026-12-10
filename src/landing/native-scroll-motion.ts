@@ -1,3 +1,4 @@
+import {typeTileTransform,type TypeTile} from './type-tiles';
 import {galleryKineticFrame} from './gallery-kinetic';
 import {heroWheelFrame,wheelDayFrame,possibilityLayout,POSSIBILITY_THEMES,POSSIBILITY_WHEEL_ITEMS} from './possibility-wheel';
 import {wheelReadingProgress,PAGE_RHYTHM} from './page-rhythm';
@@ -20,13 +21,13 @@ export function compactScrollKeyframes(frames:Keyframe[]):Keyframe[]{
 }
 export function createNativeScrollMotion(options:{
  width:number;height:number;sceneHeight:number;typeTravel:number;scrollRange:number;
- bounds:{opening:number;days:number;type:number};labels:HTMLElement[];field:HTMLElement;rows:HTMLElement[];
+ bounds:{opening:number;days:number;type:number};labels:HTMLElement[];tiles:TypeTile[];
 }):NativeScrollMotion|null{
  const Timeline=timelineConstructor();
  if(!Timeline||options.scrollRange<=0)return null;
  const animations:Animation[]=[];
  try{
-  const {width,height,sceneHeight,typeTravel,scrollRange:range,bounds,labels,field,rows}=options;
+  const {width,height,sceneHeight,typeTravel,scrollRange:range,bounds,labels,tiles}=options;
   const header=width<=700?72:84;
   const timeline=new Timeline({source:document.scrollingElement||document.documentElement,axis:'block'});
   const animate=(node:HTMLElement,keyframes:Keyframe[],id:string)=>{
@@ -51,8 +52,7 @@ export function createNativeScrollMotion(options:{
    const start=bounds.type-header;
    const typeKnots=[start,start+typeTravel*PAGE_RHYTHM.typeTurnStart-height*PAGE_RHYTHM.typeArrivalLead,start+typeTravel*PAGE_RHYTHM.typeTurnEnd,start+typeTravel*PAGE_RHYTHM.typeSweepStart,start+typeTravel*PAGE_RHYTHM.typeSweepEnd,start+typeTravel-3];
    const samples=positions(bounds.type-height,start+typeTravel+4,range,typeKnots).map(y=>({offset:y/range,frame:galleryKineticFrame(bounds.type-y,width,height,false,typeTravel)}));
-   animate(field,samples.map(({offset,frame})=>({offset,transform:`translate(-50%,-50%) rotate(${frame.rotation}deg) scale(${frame.scale})`})),'yic-scroll-type-field');
-   rows.forEach((row,i)=>animate(row,samples.map(({offset,frame})=>({offset,transform:`translate3d(calc(${frame.rows[i].offsetPercent}% + ${frame.rows[i].x}px),0,0)`,opacity:frame.rows[i].opacity})),`yic-scroll-type-row-${i}`));
+   tiles.forEach((tile,i)=>animate(tile.node,samples.map(({offset,frame})=>({offset,transform:typeTileTransform(tile,frame),opacity:frame.rows[tile.row].opacity})),`yic-scroll-type-tile-${i}`));
   }
   return {cancel:()=>{for(const animation of animations)animation.cancel();}};
  }catch{

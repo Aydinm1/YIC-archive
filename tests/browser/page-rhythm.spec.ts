@@ -13,9 +13,11 @@ test('type row travel keeps its pace while the composition turns',async({page})=
   const top=await page.locator('.gallery-type-track').evaluate(e=>e.getBoundingClientRect().top+scrollY),header=width<=700?72:84;
   const travel=await page.locator('.poster-study').evaluate(e=>parseFloat((e as HTMLElement).style.getPropertyValue('--type-scroll-travel'))),span=PAGE_RHYTHM.typeSweepEnd-PAGE_RHYTHM.typeSweepStart;
   const read=()=>page.evaluate(()=>{
-   const row=new DOMMatrix(getComputedStyle(document.querySelector('.gallery-type-row')!).transform);
-   const field=new DOMMatrix(getComputedStyle(document.querySelector('.gallery-type-field')!).transform);
-   return {y:scrollY,x:row.m41*1.77};
+   const tile=document.querySelector<HTMLElement>('.gallery-type-row span')!,row=tile.parentElement!,field=row.parentElement!;
+   const matrix=new DOMMatrix(getComputedStyle(tile).transform),f=field.getBoundingClientRect(),w=row.getBoundingClientRect().width;
+   const x=(f.width-w)*.5,y=row.getBoundingClientRect().top-f.top;
+   const localX=(matrix.a*(matrix.e+x)+matrix.b*(matrix.f+y))/(matrix.a*matrix.a+matrix.b*matrix.b);
+   return {y:scrollY,x:(localX-x+f.width*.5)*1.77};
   });
   for(const q of [.2,.45,.72]){
    await page.evaluate(y=>scrollTo({top:y,behavior:'instant'}),top-header+travel*(PAGE_RHYTHM.typeSweepStart+span*q));await painted(page);
@@ -110,7 +112,7 @@ for(const [width,height] of [[1440,900],[390,844]])test(`a normal scroll gesture
  await page.evaluate(y=>scrollTo({top:y,behavior:'instant'}),start);await painted(page);
  await page.mouse.move(width*.5,height*.5);await page.mouse.wheel(0,650);
  await expect.poll(()=>page.evaluate(()=>scrollY)).toBeGreaterThan(start+Math.min(600,await page.locator('.poster-study').evaluate(e=>parseFloat((e as HTMLElement).style.getPropertyValue('--type-scroll-travel')))*.42-5));await painted(page);
- const angle=await page.locator('.gallery-type-field').evaluate(e=>{const m=new DOMMatrix(getComputedStyle(e).transform);return Math.atan2(m.b,m.a)*180/Math.PI;});
+ const angle=await page.locator('.gallery-type-row span').first().evaluate(e=>{const m=new DOMMatrix(getComputedStyle(e).transform);return Math.atan2(m.b,m.a)*180/Math.PI;});
  expect(angle).toBeLessThan(-3);expect(angle).toBeGreaterThan(-85);
  await expect(page.locator('.gallery-type-stage')).toHaveCSS('visibility','visible');
  await page.screenshot({path:`test-results/type-normal-gesture-${width}.png`});
@@ -124,7 +126,7 @@ test('the lettering starts turning while it is still entering the viewport',asyn
   const top=await page.locator('.gallery-type-track').evaluate(e=>e.getBoundingClientRect().top+scrollY);
   const header=width<=700?72:84;
   const arrival=top-height*.5;
-  const angle=()=>page.locator('.gallery-type-field').evaluate(e=>{const m=new DOMMatrix(getComputedStyle(e).transform);return Math.atan2(m.b,m.a)*180/Math.PI;});
+  const angle=()=>page.locator('.gallery-type-row span').first().evaluate(e=>{const m=new DOMMatrix(getComputedStyle(e).transform);return Math.atan2(m.b,m.a)*180/Math.PI;});
   await page.evaluate(y=>scrollTo({top:y,behavior:'instant'}),arrival);await painted(page);
   const entering=await angle();expect(entering).toBeGreaterThan(-89);expect(entering).toBeLessThan(-45);
   await page.screenshot({path:`test-results/type-earlier-arrival-${width}.png`});

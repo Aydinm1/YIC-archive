@@ -1,3 +1,4 @@
+import {measureTypeTiles,drawTypeTiles,type TypeTile} from './type-tiles';
 import {createNativeScrollMotion,supportsNativeScrollMotion,type NativeScrollMotion} from './native-scroll-motion';
 import assembledMarkUrl from '../assets/yic-assembled.svg';
 import {originalLandingRestoration} from './reload';
@@ -68,6 +69,7 @@ export default function PosterStudy({ pageView = false }: { pageView?: boolean }
     let userNavigation=false;
     let frame=0,disposed=false,dirty=true,introSettled=false,openingWasActive=true,typeWasActive=true;
     let identityTravel:Animation|null=null;
+    let typeTiles:TypeTile[]=[];
     let nativeMotion:NativeScrollMotion|null=null,nativeJob:number|null=null,nativeDirty=true,nativeFailed=false,nativeGeometry='';
     const nativeSupported=supportsNativeScrollMotion();
     const stopNative=()=>{
@@ -80,7 +82,7 @@ export default function PosterStudy({ pageView = false }: { pageView?: boolean }
       const build=()=>{
         nativeJob=null;
         if(disposed||media.matches||anchorPane||intro.sample(performance.now()).running)return;
-        nativeMotion=createNativeScrollMotion({width:viewport.width,height:viewport.height,sceneHeight,typeTravel,scrollRange:document.documentElement.scrollHeight-viewport.height,bounds,labels:wheelLabels,field:typeField,rows:typeRows});
+        nativeMotion=createNativeScrollMotion({width:viewport.width,height:viewport.height,sceneHeight,typeTravel,scrollRange:document.documentElement.scrollHeight-viewport.height,bounds,labels:wheelLabels,tiles:typeTiles});
         nativeDirty=false;nativeFailed=!nativeMotion;
         element.dataset.scrollDriver=nativeMotion?'native':'javascript';schedule();
       };
@@ -111,10 +113,11 @@ export default function PosterStudy({ pageView = false }: { pageView?: boolean }
         if(anchorPane===gallery)settleGalleryAnchor=true;
         if(anchorPane&&location.hash==='#poster-gallery-entry')settleTypeAnchor=true;
         measurePossibilityLabels(wheelLabels,viewport.width,sceneHeight);
+        typeTiles=measureTypeTiles(typeField,typeRows);
         for(const scene of scenes)scene.dataset.stackFit=String(scene.offsetHeight<=viewport.height-(viewport.width<=700?72:84));
         // Image loads can update intro measurements without changing scroll geometry.
         // Keep running timelines intact unless their coordinate system actually changed.
-        const geometry=JSON.stringify([viewport.width,viewport.height,sceneHeight,typeTravel,bounds.opening,bounds.days,bounds.type,document.documentElement.scrollHeight,media.matches]);
+        const geometry=JSON.stringify([viewport.width,viewport.height,sceneHeight,typeTravel,bounds.opening,bounds.days,bounds.type,document.documentElement.scrollHeight,media.matches,...typeTiles.flatMap(t=>[t.x,t.y,t.rowWidth,t.fieldWidth,t.fieldHeight])]);
         if(geometry!==nativeGeometry){stopNative();nativeDirty=true;nativeGeometry=geometry;}
         dirty=false;
         scroll=scrollY;
@@ -190,10 +193,7 @@ export default function PosterStudy({ pageView = false }: { pageView?: boolean }
         setStyle(typeStage,'clip-path','none');
         const stageLift=Math.max(-(viewport.height-(viewport.width<=700?72:84)),Math.min(0,bounds.gallery-scroll-viewport.height));
         setStyle(typeStage,'transform',`translate3d(0,${stageLift}px,0)`);
-        if(!nativeMotion){
-          typeField.style.transform=`translate(-50%,-50%) rotate(${kinetic.rotation}deg) scale(${kinetic.scale})`;
-          typeRows.forEach((row,i)=>{row.style.transform=`translate3d(calc(${kinetic.rows[i].offsetPercent}% + ${kinetic.rows[i].x}px),0,0)`;row.style.opacity=String(kinetic.rows[i].opacity);});
-        }
+        if(!nativeMotion)drawTypeTiles(typeTiles,kinetic);
       }
       typeWasActive=typeActive;
       setStyle(galleryArrival,'transform','none');
@@ -252,7 +252,7 @@ export default function PosterStudy({ pageView = false }: { pageView?: boolean }
       disposed=true;stopNative();identityTravel?.cancel();cancelAnimationFrame(frame);resize.disconnect();posterReplay.current=()=>{};
       for(const scene of scenes)scene.style.removeProperty('visibility');
       galleryArrival.style.removeProperty('transform');typeStage.style.removeProperty('visibility');typeStage.style.removeProperty('clip-path');typeStage.style.removeProperty('transform');typeField.style.removeProperty('transform');
-      for(const row of typeRows){row.style.removeProperty('transform');row.style.removeProperty('opacity');}
+      for(const tile of typeTiles){tile.node.style.removeProperty('transform');tile.node.style.removeProperty('opacity');}
       for(const surface of daySurfaces){surface.style.removeProperty('transform');}
       removeEventListener('pointerdown',pointerInput);removeEventListener('scroll',scrolled);removeEventListener('wheel',physicalInput);removeEventListener('touchstart',physicalInput);removeEventListener('keydown',key);
       element.removeEventListener('toggle',measure,true);element.removeEventListener('load',measure,true);element.removeEventListener('click',linkClick);element.removeEventListener('focusin',focusIn);element.removeEventListener('focusout',focusOut);

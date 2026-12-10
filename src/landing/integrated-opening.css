@@ -71,9 +71,9 @@
 /* A dedicated type field turns as one body; its repeated lines then sweep left. */
 .gallery-type-track{position:relative;z-index:6;scroll-margin-top:84px;height:calc(100svh + var(--type-scroll-travel,210svh) - 84px);pointer-events:none}
 .gallery-type-stage{position:sticky;top:84px;height:calc(100svh - 84px);overflow:hidden;contain:paint;background:var(--paper);color:var(--forest);pointer-events:auto;will-change:transform}
-.gallery-type-field{position:absolute;left:50%;top:50%;width:180vmax;display:flex;flex-direction:column;align-items:center;transform-origin:50% 50%;will-change:transform;user-select:none}
-.gallery-type-row{display:flex;flex:none;gap:0;width:max-content;white-space:nowrap;font:650 clamp(96px,17svh,240px)/.78 Bricolage,sans-serif;letter-spacing:-.055em;will-change:transform,opacity}
-.gallery-type-row span{display:block;padding-right:.18em}
+.gallery-type-field{position:absolute;left:50%;top:50%;width:180vmax;display:flex;flex-direction:column;align-items:center;user-select:none}
+.gallery-type-row{display:flex;flex:none;gap:0;width:max-content;white-space:nowrap;font:650 clamp(96px,17svh,240px)/.78 Bricolage,sans-serif;letter-spacing:-.055em}
+.gallery-type-row span{display:block;padding-right:.18em;transform-origin:0 0;will-change:transform,opacity}
 .gallery-arrival-surface{position:relative;isolation:isolate;will-change:transform}
 .gallery-arrival-surface::before{content:'';position:absolute;inset:-72px calc(-1*var(--edge)) 0;z-index:-1;background:var(--forest);pointer-events:none}
 @media(max-width:700px){.gallery-type-track{height:calc(100svh + var(--type-scroll-travel,210svh) - 72px);scroll-margin-top:72px}.gallery-type-stage{top:72px;height:calc(100svh - 72px)}.gallery-arrival-surface::before{top:-44px}.gallery-type-row{font-size:clamp(64px,11svh,116px)}}
@@ -112,4 +112,4 @@
 .poster-opening-stage[data-motion-active=false] .possibility-theme,
 .gallery-type-stage[data-motion-active=false],
 .gallery-type-stage[data-motion-active=false] .gallery-type-field,
-.gallery-type-stage[data-motion-active=false] .gallery-type-row{will-change:auto}
+.gallery-type-stage[data-motion-active=false] .gallery-type-row span{will-change:auto}
