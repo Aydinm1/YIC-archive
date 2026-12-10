@@ -714,3 +714,14 @@ test('compositor keyframes preserve the approved logo travel at every sample',()
   }
  }
 });
+
+
+test('the lightweight assembled mark uses the existing logo paths',()=>{
+ const asset=readFileSync('src/assets/yic-assembled.svg','utf8');
+ const letters=readFileSync('src/landing/LayeredWordmark.tsx','utf8');
+ const bulb=readFileSync('src/landing/Bulb.tsx','utf8');
+ for(const match of letters.matchAll(/const [yc] = '([^']+)'/g))assert.ok(asset.includes(match[1]));
+ for(const match of bulb.matchAll(/data-morph-to="([^"]+)"/g))assert.ok(asset.includes(match[1]));
+ assert.ok(asset.includes('viewBox="0 0 660 340"'));
+ assert.ok(asset.includes('translate(201 78) scale(.85)'));
+});

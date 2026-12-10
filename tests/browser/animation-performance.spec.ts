@@ -66,3 +66,32 @@ test('intro travel is a compositor animation and pauses while the page is inacti
  await expect(page.locator('.poster-study')).toHaveAttribute('data-intro','complete');
  await expect.poll(()=>identity.evaluate(e=>e.getAnimations().length)).toBe(0);
 });
+
+test('scroll then refresh replays even if the browser restores scroll late',async({page})=>{
+ await page.goto('/');await expect(page.locator('.poster-study')).toHaveAttribute('data-intro','complete');
+ await page.mouse.wheel(0,1100);
+ await expect.poll(()=>page.evaluate(()=>scrollY)).toBeGreaterThan(800);
+ await page.reload();await page.locator('[data-poster-ready=true]').waitFor();
+ await expect(page.locator('.poster-study')).toHaveAttribute('data-intro','playing');
+ // Model Firefox restoring the old position after the initial effect has run.
+ await page.evaluate(()=>scrollTo({top:1100,behavior:'instant'}));
+ await expect.poll(()=>page.evaluate(()=>scrollY)).toBe(0);
+ await page.waitForTimeout(400);
+ await expect(page.locator('.poster-study')).toHaveAttribute('data-intro','playing');
+ // A new gesture still dismisses the intro immediately and scrolls normally.
+ await page.mouse.wheel(0,350);
+ await expect.poll(()=>page.evaluate(()=>scrollY)).toBeGreaterThan(200);
+ await expect(page.locator('.poster-study')).toHaveAttribute('data-intro','complete');
+});
+
+
+test('the assembled artwork takes over only after the bulb morph',async({page})=>{
+ await page.goto('/');await page.locator('[data-poster-ready=true]').waitFor();
+ const identity=page.locator('.poster-moving-identity');
+ await expect(identity).toHaveAttribute('data-assembled','false');
+ await expect(page.locator('.poster-moving-drawing')).toHaveCSS('visibility','visible');
+ await expect(identity).toHaveAttribute('data-assembled','true');
+ expect(await page.locator('.poster-assembled-mark').evaluate(e=>(e as HTMLImageElement).complete&&(e as HTMLImageElement).naturalWidth>0)).toBe(true);
+ await expect(page.locator('.poster-moving-drawing')).toHaveCSS('visibility','hidden');
+ await expect(page.locator('.poster-assembled-mark')).toHaveCSS('visibility','visible');
+});

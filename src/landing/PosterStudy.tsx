@@ -1,3 +1,5 @@
+import assembledMarkUrl from '../assets/yic-assembled.svg';
+import {originalLandingRestoration} from './reload';
 import {PAGE_RHYTHM,galleryTravelBudget} from './page-rhythm';
 import { useEffect, useRef, type CSSProperties } from 'react';
 import LayeredWordmark from './LayeredWordmark';
@@ -35,6 +37,8 @@ export default function PosterStudy({ pageView = false }: { pageView?: boolean }
   const posterReplay=useRef<()=>void>(()=>{});
   useEffect(()=>{
     const element=root.current!, stage=hero.current!, slot=home.current!, identity=moving.current!, veil=cover.current!;
+    const assembledMark=identity.querySelector<HTMLImageElement>('.poster-assembled-mark')!;
+    let assembledReady=false;
     const bulb=identity.querySelector<SVGSVGElement>('.drawn-bulb')!, aperture=veil.querySelector<SVGCircleElement>('circle')!;
     const media=matchMedia('(prefers-reduced-motion: reduce)'),finePointer=matchMedia('(hover: hover) and (pointer: fine)');
     const nav=element.querySelector<HTMLElement>('.poster-nav')!;
@@ -56,13 +60,14 @@ export default function PosterStudy({ pageView = false }: { pageView?: boolean }
     let bounds={about:0,days:0,opening:0,gallery:0,type:0},sceneHeight=1,typeTravel=-1,pointer={x:0,y:0};
     let viewport={width:1,height:1},destination={left:0,top:0,width:82,height:44};
     const reload=(performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming|undefined)?.type==='reload'&&!pageView;
-    const oldRestoration=history.scrollRestoration;
+    const oldRestoration=originalLandingRestoration??history.scrollRestoration;
     if(reload){history.scrollRestoration='manual';if(location.hash)history.replaceState(history.state,'',location.pathname+location.search);scrollTo({top:0,behavior:'instant'});}
     const hasDestination=!!location.hash&&!['#poster-top','#top'].includes(location.hash);
-    let baseline=scrollY,intro=new IntroPlayback(performance.now(),pageView||scrollY>8||hasDestination||media.matches);
+    let baseline=reload?0:scrollY,intro=new IntroPlayback(performance.now(),pageView||(!reload&&scrollY>8)||hasDestination||media.matches);
+    let userNavigation=false;
     let frame=0,disposed=false,dirty=true,introSettled=false,openingWasActive=true,typeWasActive=true;
     let identityTravel:Animation|null=null;
-    if(document.hidden||!document.hasFocus())intro.pause(performance.now());
+    if(document.hidden)intro.pause(performance.now());
     const paneFor=(node:Element|null):HTMLElement|null=>node?.closest('#poster-info')?closing:node?.closest('#poster-gallery')?gallery:node?.id==='poster-about'?wheelPane:node?.closest<HTMLElement>('[data-motion-surface]')||node?.closest('.poster-frame')?.querySelector<HTMLElement>('[data-motion-surface]')||null;
     const hashPane=()=>{try{return paneFor(document.getElementById(decodeURIComponent(location.hash.slice(1))));}catch{return null;}};
     let anchorPane=hasDestination?hashPane():null,settleGalleryAnchor=location.hash==='#poster-gallery',settleTypeAnchor=location.hash==='#poster-gallery-entry';
@@ -91,7 +96,10 @@ export default function PosterStudy({ pageView = false }: { pageView?: boolean }
       }
       if(settleGalleryAnchor){settleGalleryAnchor=false;scroll=Math.ceil(bounds.gallery-(viewport.width<=700?72:84));scrollTo({top:scroll,behavior:'instant'});}
       if(settleTypeAnchor){settleTypeAnchor=false;scroll=Math.ceil(bounds.type-(viewport.width<=700?72:84));scrollTo({top:scroll,behavior:'instant'});}
+      if(reload&&!introSettled&&!intro.dismissing&&!userNavigation&&scroll>2){baseline=0;scroll=0;scrollTo({top:0,behavior:'instant'});}
       const state=intro.sample(now,media.matches);
+      const assembled=assembledReady&&state.assembly===1&&state.morph===1;
+      if(identity.dataset.assembled!==String(assembled))identity.dataset.assembled=String(assembled);
       if(!introSettled||state.running||measured){
         const transform=posterIdentityTransform(viewport,destination,state);
         if(state.running&&!intro.dismissing&&!media.matches&&typeof identity.animate==='function'){
@@ -168,17 +176,26 @@ export default function PosterStudy({ pageView = false }: { pageView?: boolean }
     const schedule=()=>{if(!frame&&!disposed)frame=requestAnimationFrame(draw);};
     const measure=()=>{dirty=true;schedule();};
     const dismiss=()=>{intro.dismiss(performance.now());schedule();};
-    const physicalInput=()=>{anchorPane=null;dismiss();};
-    const scrolled=()=>{if(Math.abs(scrollY-baseline)>2)intro.dismiss(performance.now());schedule();};
+    const physicalInput=()=>{userNavigation=true;anchorPane=null;dismiss();};
+    const pointerInput=()=>{userNavigation=true;};
+    const scrolled=()=>{
+      if(Math.abs(scrollY-baseline)>2){
+        if(reload&&!introSettled&&!intro.dismissing&&!userNavigation){
+          // A browser's delayed restoration is not a new scroll gesture.
+          baseline=0;scrollTo({top:0,behavior:'instant'});
+        }else intro.dismiss(performance.now());
+      }
+      schedule();
+    };
     const key=(event:KeyboardEvent)=>{if(['Escape','Tab','Enter',' ','ArrowDown','ArrowUp','PageDown','PageUp','Home','End'].includes(event.key)){if(event.key!=='Tab'&&event.key!=='Enter')anchorPane=null;dismiss();}};
     const anchor=()=>{if(location.hash==='#poster-info')eventDetails.open=true;settleGalleryAnchor=location.hash==='#poster-gallery';settleTypeAnchor=location.hash==='#poster-gallery-entry';anchorPane=hashPane();if(focusedPane===anchorPane)frozenMotion=surfaceMotion(1,0,viewport.height,true);dismiss();measure();};
     const linkClick=(event:MouseEvent)=>{const link=(event.target as Element).closest<HTMLAnchorElement>('a[href^="#"]');if(link){if(link.hash==='#poster-info'){eventDetails.open=true;dirty=true;}try{anchorPane=paneFor(document.getElementById(decodeURIComponent(link.hash.slice(1))));}catch{anchorPane=null;}if(link.hash==='#poster-gallery')settleGalleryAnchor=true;if(link.hash==='#poster-gallery-entry')settleTypeAnchor=true;dismiss();schedule();}};
     const focusIn=()=>{const active=document.activeElement;if(active&&gallery.contains(active)&&bounds.gallery-scrollY>(viewport.width<=700?72:84)+1)scrollTo({top:bounds.gallery-(viewport.width<=700?72:84),behavior:'instant'});const next=active?.matches('a,button,summary,input,select,textarea,[contenteditable=true]')?paneFor(active):null;if(next!==focusedPane){focusedPane=next;frozenMotion=next?(next===anchorPane?surfaceMotion(1,0,viewport.height,true):lastMotion.get(next)||null):null;}schedule();};
     const focusOut=()=>{queueMicrotask(()=>{if(!disposed)focusIn();});};
     const restorePage=(event:PageTransitionEvent)=>{if(event.persisted)anchor();};
-    const visible=()=>{
+    const visible=(event:Event)=>{
       const now=performance.now();
-      if(document.hidden||!document.hasFocus()){
+      if(document.hidden||event.type==='blur'){
         intro.pause(now);identityTravel?.pause();
         cancelAnimationFrame(frame);frame=0;
       }else{
@@ -188,16 +205,19 @@ export default function PosterStudy({ pageView = false }: { pageView?: boolean }
     const pointerMove=(event:PointerEvent)=>{if(!finePointer.matches||media.matches)return;const rect=stage.getBoundingClientRect();pointer={x:(Math.min(1,Math.max(0,event.clientX/viewport.width))-.5)*8,y:(Math.min(1,Math.max(0,(event.clientY-rect.top)/rect.height))-.5)*8};schedule();};
     const pointerLeave=()=>{pointer={x:0,y:0};schedule();};
     const resize=new ResizeObserver(measure);for(const node of [stage,openingStage,slot,about,dayGrid,gallery,typeTrack,closing,...scenes])resize.observe(node);
-    addEventListener('scroll',scrolled,{passive:true});addEventListener('wheel',physicalInput,{passive:true});addEventListener('touchstart',physicalInput,{passive:true});
+    addEventListener('pointerdown',pointerInput,{passive:true});addEventListener('scroll',scrolled,{passive:true});addEventListener('wheel',physicalInput,{passive:true});addEventListener('touchstart',physicalInput,{passive:true});
     element.addEventListener('toggle',measure,true);element.addEventListener('load',measure,true);element.addEventListener('click',linkClick);element.addEventListener('focusin',focusIn);element.addEventListener('focusout',focusOut);
     stage.addEventListener('pointermove',pointerMove);stage.addEventListener('pointerleave',pointerLeave);
     addEventListener('keydown',key);addEventListener('resize',measure);addEventListener('hashchange',anchor);addEventListener('pageshow',restorePage);document.addEventListener('visibilitychange',visible);addEventListener('blur',visible);addEventListener('focus',visible);media.addEventListener('change',measure);
     void document.fonts.ready.then(()=>{if(!disposed)measure();});
     posterReplay.current=()=>{
-      identityTravel?.cancel();identityTravel=null;introSettled=false;intro=new IntroPlayback(performance.now());baseline=0;anchorPane=null;focusedPane=null;frozenMotion=null;
+      identityTravel?.cancel();identityTravel=null;userNavigation=false;introSettled=false;intro=new IntroPlayback(performance.now());baseline=0;anchorPane=null;focusedPane=null;frozenMotion=null;
       if(location.hash)history.replaceState(history.state,'',location.pathname+location.search);
       scrollTo({top:0,behavior:'instant'});slot.focus({preventScroll:true});measure();
     };
+    // Keep the exact assembled artwork in one image layer during the final shrink.
+    // If loading fails, the original live SVG remains visible throughout.
+    void assembledMark.decode().then(()=>{if(!disposed){assembledReady=true;schedule();}}).catch(()=>{});
     draw();
     return()=>{
       history.scrollRestoration=oldRestoration;
@@ -206,7 +226,7 @@ export default function PosterStudy({ pageView = false }: { pageView?: boolean }
       galleryArrival.style.removeProperty('transform');typeStage.style.removeProperty('visibility');typeStage.style.removeProperty('clip-path');typeStage.style.removeProperty('transform');typeField.style.removeProperty('transform');
       for(const row of typeRows){row.style.removeProperty('transform');row.style.removeProperty('opacity');}
       for(const surface of daySurfaces){surface.style.removeProperty('transform');}
-      removeEventListener('scroll',scrolled);removeEventListener('wheel',physicalInput);removeEventListener('touchstart',physicalInput);removeEventListener('keydown',key);
+      removeEventListener('pointerdown',pointerInput);removeEventListener('scroll',scrolled);removeEventListener('wheel',physicalInput);removeEventListener('touchstart',physicalInput);removeEventListener('keydown',key);
       element.removeEventListener('toggle',measure,true);element.removeEventListener('load',measure,true);element.removeEventListener('click',linkClick);element.removeEventListener('focusin',focusIn);element.removeEventListener('focusout',focusOut);
       stage.removeEventListener('pointermove',pointerMove);stage.removeEventListener('pointerleave',pointerLeave);
       removeEventListener('resize',measure);removeEventListener('hashchange',anchor);removeEventListener('pageshow',restorePage);document.removeEventListener('visibilitychange',visible);removeEventListener('blur',visible);removeEventListener('focus',visible);media.removeEventListener('change',measure);
@@ -216,7 +236,7 @@ export default function PosterStudy({ pageView = false }: { pageView?: boolean }
     <a href="#poster-about" className="poster-skip">Skip to content</a>
     <header className="poster-nav"><a href="#poster-top" ref={home} aria-label="YIC home"><span className="sr-only">Youth Innovation Challenge</span></a><span className="poster-arrival-name">Youth Innovation Challenge</span><nav className="poster-nav-links" aria-label="Main navigation"><div className="poster-nav-public"><a className="poster-about-link" href="#poster-info">About YIC</a><a href="#poster-gallery">Projects</a></div><a className="poster-participant-link" href="/team">Participant access <Arrow/></a></nav></header>
     <svg className="poster-entrance-cover" ref={cover} aria-hidden="true" preserveAspectRatio="none"><defs><mask id="poster-entrance-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%"><rect width="100%" height="100%" fill="white"/><circle cx="0" cy="0" r="0" fill="black"/></mask></defs><rect width="100%" height="100%" fill="#181818" mask="url(#poster-entrance-mask)"/></svg>
-    <div className="poster-moving-identity" ref={moving} style={{width:POSTER_IDENTITY.width,height:POSTER_IDENTITY.height}} aria-hidden="true"><div className="poster-moving-letters"><LayeredWordmark showBulb={false}/></div><div className="poster-moving-bulb" style={{left:POSTER_IDENTITY.bulbLeft,top:POSTER_IDENTITY.bulbTop}}><Bulb/></div></div>
+    <div className="poster-moving-identity" ref={moving} style={{width:POSTER_IDENTITY.width,height:POSTER_IDENTITY.height}} aria-hidden="true"><div className="poster-moving-drawing"><div className="poster-moving-letters"><LayeredWordmark showBulb={false}/></div><div className="poster-moving-bulb" style={{left:POSTER_IDENTITY.bulbLeft,top:POSTER_IDENTITY.bulbTop}}><Bulb/></div></div><img className="poster-assembled-mark" src={assembledMarkUrl} alt="" width="660" height="340" decoding="async"/></div>
     <main>
       <section className="poster-frame poster-opening" id="poster-top" ref={hero} aria-labelledby="poster-question"><div className="poster-wheel-anchor" id="poster-about" tabIndex={-1}/><div className="poster-opening-stage"><div className="poster-surface poster-hero" data-motion-surface="hero">
         <div className="poster-question-scene" ref={headline}>
