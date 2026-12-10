@@ -68,7 +68,7 @@ export default function PosterStudy({ pageView = false }: { pageView?: boolean }
     let userNavigation=false;
     let frame=0,disposed=false,dirty=true,introSettled=false,openingWasActive=true,typeWasActive=true;
     let identityTravel:Animation|null=null;
-    let nativeMotion:NativeScrollMotion|null=null,nativeJob:number|null=null,nativeDirty=true,nativeFailed=false;
+    let nativeMotion:NativeScrollMotion|null=null,nativeJob:number|null=null,nativeDirty=true,nativeFailed=false,nativeGeometry='';
     const nativeSupported=supportsNativeScrollMotion();
     const stopNative=()=>{
       nativeMotion?.cancel();nativeMotion=null;
@@ -102,7 +102,6 @@ export default function PosterStudy({ pageView = false }: { pageView?: boolean }
       let scroll=scrollY;
       if(anchorPane&&nativeMotion){stopNative();nativeDirty=true;}
       if(dirty){
-        stopNative();nativeDirty=true;
         viewport={width:document.documentElement.clientWidth,height:innerHeight};
         const rect=slot.getBoundingClientRect();destination={left:rect.left,top:rect.top,width:rect.width,height:rect.height};
         sceneHeight=openingStage.offsetHeight;
@@ -113,6 +112,10 @@ export default function PosterStudy({ pageView = false }: { pageView?: boolean }
         if(anchorPane&&location.hash==='#poster-gallery-entry')settleTypeAnchor=true;
         measurePossibilityLabels(wheelLabels,viewport.width,sceneHeight);
         for(const scene of scenes)scene.dataset.stackFit=String(scene.offsetHeight<=viewport.height-(viewport.width<=700?72:84));
+        // Image loads can update intro measurements without changing scroll geometry.
+        // Keep running timelines intact unless their coordinate system actually changed.
+        const geometry=JSON.stringify([viewport.width,viewport.height,sceneHeight,typeTravel,bounds.opening,bounds.days,bounds.type,document.documentElement.scrollHeight,media.matches]);
+        if(geometry!==nativeGeometry){stopNative();nativeDirty=true;nativeGeometry=geometry;}
         dirty=false;
         scroll=scrollY;
       }

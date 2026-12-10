@@ -10,6 +10,16 @@ test('native scroll timelines move the wheel and type without rewriting text sty
  await ready(page);
  test.skip(!await page.evaluate(()=>typeof(window as any).ScrollTimeline==='function'),'Native timelines unavailable in this browser');
  await expect(page.locator('.poster-study')).toHaveAttribute('data-scroll-driver','native');
+ // Late project-image load events must not cancel and rebuild unchanged timelines.
+ await page.evaluate(()=>{
+  (window as any).__scrollEffects=document.getAnimations().filter(a=>a.id.startsWith('yic-scroll-'));
+  document.querySelector('.gallery-card img')!.dispatchEvent(new Event('load'));
+ });
+ await page.waitForTimeout(600);
+ expect(await page.evaluate(()=>{
+  const current=document.getAnimations();
+  return (window as any).__scrollEffects.every((a:Animation)=>current.includes(a));
+ })).toBe(true);
  await page.evaluate(()=>{
   (window as any).__movingTextWrites=0;
   new MutationObserver(records=>{(window as any).__movingTextWrites+=records.length;}).observe(document.querySelector('.possibility-orbit')!,{attributes:true,attributeFilter:['style'],subtree:true});

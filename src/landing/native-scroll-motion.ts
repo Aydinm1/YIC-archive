@@ -13,6 +13,11 @@ function positions(start:number,end:number,range:number,knots:number[]=[]){
  const count=Math.min(768,Math.max(1,Math.ceil((to-from)/6)));
  return [...new Set([0,range,...Array.from({length:count+1},(_,i)=>from+(to-from)*i/count),...knots.filter(y=>y>=0&&y<=range)])].sort((a,b)=>a-b);
 }
+/** Keep both ends of constant runs without ticking hundreds of identical samples. */
+export function compactScrollKeyframes(frames:Keyframe[]):Keyframe[]{
+ const equal=(a:Keyframe,b:Keyframe)=>a.transform===b.transform&&a.opacity===b.opacity;
+ return frames.filter((frame,i)=>i===0||i===frames.length-1||!equal(frames[i-1],frame)||!equal(frame,frames[i+1]));
+}
 export function createNativeScrollMotion(options:{
  width:number;height:number;sceneHeight:number;typeTravel:number;scrollRange:number;
  bounds:{opening:number;days:number;type:number};labels:HTMLElement[];field:HTMLElement;rows:HTMLElement[];
@@ -25,7 +30,7 @@ export function createNativeScrollMotion(options:{
   const header=width<=700?72:84;
   const timeline=new Timeline({source:document.scrollingElement||document.documentElement,axis:'block'});
   const animate=(node:HTMLElement,keyframes:Keyframe[],id:string)=>{
-   const animation=node.animate(keyframes,{timeline,easing:'linear',fill:'both'});
+   const animation=node.animate(compactScrollKeyframes(keyframes),{timeline,easing:'linear',fill:'both'});
    animation.id=id;animations.push(animation);
   };
   const openingKnots=[bounds.opening+height*.85,bounds.opening+height*(.85+PAGE_RHYTHM.wheelTravel),bounds.days-height*.92,bounds.days-header];
